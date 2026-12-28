@@ -9,7 +9,8 @@ struct Status {
         problem,            // 1 no sockets, 2 no random numbers, 3 no door, 4 no Bonjour
         wall,               // the firewall: 1 all rules in force, otherwise the error
         shown,              // our receiver in Bonjour: 1 yes, otherwise the error
-        phone,asked,        // the phone was found; its HTTP answer to our call
+        phone,              // wired: 1 service found, 2 address ready. Wireless: 1 found
+        asked,              // latest HTTP code, 0 pending, 1 no reply, 2 could not connect
         joined,             // connections to our door
         paired,verified,    // 1 good, 2 refused
         chip,               // signatures given to the phone; 0x10000 + error

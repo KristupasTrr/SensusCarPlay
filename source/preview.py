@@ -30,7 +30,7 @@ good = dict(running=2, ms=70000, step=6, problem=0, wall=1, shownToPhone=1, phon
 states = {
     'start': dict(),
     'plug': dict(running=1, ms=9000, step=2, wall=1, shownToPhone=1),
-    'call': dict(running=1, ms=19000, step=3, wall=1, shownToPhone=1, phone=1, asked=1),
+    'call': dict(running=1, ms=19000, step=3, wall=1, shownToPhone=1, phone=2, asked=1),
     'good': good,
     'bad': dict(running=2, ms=180000, step=6, wall=5, shownToPhone=65536+100, phone=1, asked=404, joined=1, verified=2, chip=65536, offers=2, exported=2, mainError=130, mapDecoder=65666),
     'play': dict(running=1, ms=20000, step=5, wall=1, shownToPhone=1, phone=1, asked=200, joined=1, verified=1, chip=1, session=1, offers=1, live=1, now=1, playing=1),
@@ -52,6 +52,20 @@ def press(name):
     b = find(root, name)
     p = b.mapToItem(root, QPointF(b.width()/2, b.height()/2)).toPoint()
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, p)
+# The report can contain a previous connection while a new one is starting.
+for key, value in dict(running=1, step=3, live=1, joined=2, phone=2).items():
+    root.setProperty(key, value)
+for answer, message in [(0, 'Sending'), (1, 'didn’t answer'), (2, 'reach'), (403, '403'), (200, 'accepted')]:
+    root.setProperty('asked', answer)
+    assert message in root.property('guide') and 'unlock' not in root.property('guide').lower()
+    check_layout()
+root.setProperty('phone', 1)
+assert 'address' in root.property('guide')
+root.setProperty('phone', 0)
+root.setProperty('step', 2)
+assert root.property('headline') == 'Disconnected'
+root.setProperty('step', 4)
+assert 'Approve' in root.property('guide')
 root.setProperty('nativeHost', 1); root.setProperty('activePane', 1)
 for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
     for key, value in zip(('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight'), (full, *box)):

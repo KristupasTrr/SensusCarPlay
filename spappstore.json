@@ -5,17 +5,28 @@
     {
       "id": "0x000000D7",
       "name": "Aster CarPlay",
-      "version": "1.0.9-beta",
-      "versionCode": 48,
+      "version": "1.0.11-beta",
+      "versionCode": 50,
       "summary": "CarPlay on the whole centre screen and the map on the driver display. Based on LIVI.",
       "author": "SensusPlay",
-      "url": "packages/0x000000D7-1.0.9-beta.zip",
-      "size": 324696,
-      "sha256": "1e97ade0a1da427a2d9ed9c4cd9d2a8fb39820b24cc3ac73140cd210d2a8b1a5",
+      "url": "packages/0x000000D7-1.0.11-beta.zip",
+      "size": 327471,
+      "sha256": "2e11c9f2913f0412b94d331eb132da846e516a31d5499ff906f4741ce503d8fc",
       "ihu": [
         "3.2"
       ],
-      "versions": []
+      "versions": [
+        {
+          "version": "1.0.9-beta",
+          "versionCode": 48,
+          "url": "packages/0x000000D7-1.0.9-beta.zip",
+          "size": 324696,
+          "sha256": "1e97ade0a1da427a2d9ed9c4cd9d2a8fb39820b24cc3ac73140cd210d2a8b1a5",
+          "ihu": [
+            "3.2"
+          ]
+        }
+      ]
     }
   ]
 }

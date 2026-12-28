@@ -24,7 +24,7 @@ static bool parse(const char *t,U &ip) {
 static bool guests(U a) { return a>>24==10 || a>>16==0xc0a8 || a>>20==0xac1; }     // a private network
 static bool inner(U a) { return a>>16==0xc612; }                                   // 198.18: between the car's own boxes
 static void look() {
-    static u8 b[16384]; static U seen;
+    alignas(void*) static u8 b[16384]; static U seen;
     if(!adapters) { HANDLE d=LoadLibraryW(L"iphlpapi.dll"); if(d) { *(void**)&adapters=(void*)GetProcAddressW(d,L"GetAdaptersInfo"); *(void**)&links=(void*)GetProcAddressW(d,L"GetTcpTable"); } }
     U size=sizeof b,sum=1,any=0;
     count=way=0;
