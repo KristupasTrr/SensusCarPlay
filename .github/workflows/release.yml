@@ -2,20 +2,33 @@ name: Release
 
 # After a merge to main: a GitHub release for the version in spappstore.json, unless there is one already.
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Verify Aster package
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/release_notes.py "$RUNNER_TEMP/notes.md"
   release:
     name: Release
+    permissions:
+      contents: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -34,9 +47,9 @@ jobs:
           PACKAGE: ${{ steps.app.outputs.package }}
           PRERELEASE: ${{ steps.app.outputs.prerelease }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "v$VERSION has a release already"
+          if gh release view "aster-v$VERSION" >/dev/null 2>&1; then
+            echo "aster-v$VERSION has a release already"
             exit 0
           fi
-          gh release create "v$VERSION" "$PACKAGE" --target "$GITHUB_SHA" --title "SensusCarPlay $VERSION" \
+          gh release create "aster-v$VERSION" "$PACKAGE" --target "$GITHUB_SHA" --title "Aster CarPlay $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$PRERELEASE"

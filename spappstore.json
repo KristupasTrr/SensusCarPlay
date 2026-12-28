@@ -1,142 +1,21 @@
 {
   "format": 1,
-  "name": "SensusCarPlay",
+  "name": "Aster CarPlay",
   "apps": [
     {
-      "id": "0x000000E9",
-      "name": "SensusCarPlay",
+      "id": "0x000000D7",
+      "name": "Aster CarPlay",
       "version": "1.0.9-beta",
       "versionCode": 48,
       "summary": "CarPlay on the whole centre screen and the map on the driver display. Based on LIVI.",
       "author": "SensusPlay",
-      "url": "packages/0x000000E9-1.0.9-beta.zip",
-      "size": 307174,
-      "sha256": "0fd346a2997be82587c48b4ee7aac76b4c7058313779a88f47db1ab95388559f",
+      "url": "packages/0x000000D7-1.0.9-beta.zip",
+      "size": 324696,
+      "sha256": "1e97ade0a1da427a2d9ed9c4cd9d2a8fb39820b24cc3ac73140cd210d2a8b1a5",
       "ihu": [
         "3.2"
       ],
-      "versions": [
-        {
-          "version": "1.0.8-beta",
-          "versionCode": 47,
-          "url": "packages/0x000000E9-1.0.8-beta.zip",
-          "size": 304149,
-          "sha256": "8ca043d3190360136329a5bcab889c22c7a0115862b126b6cde4ee796eaadad8",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.7-beta",
-          "versionCode": 46,
-          "url": "packages/0x000000E9-1.0.7-beta.zip",
-          "size": 298234,
-          "sha256": "840b534994881f550e4855e64a58dbce0f31b8560dc7cdbc335b699e148f1b97",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.6-beta",
-          "versionCode": 45,
-          "url": "packages/0x000000E9-1.0.6-beta.zip",
-          "size": 297414,
-          "sha256": "c3f6d5f17362345e23e1e419b3f1268655b0e1c3efe402eb073e9d89e0889bf5",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.5-beta",
-          "versionCode": 44,
-          "url": "packages/0x000000E9-1.0.5-beta.zip",
-          "size": 296672,
-          "sha256": "13d39a711c79e5ba3a94925ba25b71c8ad60a7935414d62e0ccfb94638fd3f0f",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.4-beta",
-          "versionCode": 43,
-          "url": "packages/0x000000E9-1.0.4-beta.zip",
-          "size": 291165,
-          "sha256": "a9d2e5cc8bd0aa589cd381092ca00e6ff75790400d041cca4afb382023cdd9e8",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.3-beta",
-          "versionCode": 42,
-          "url": "packages/0x000000E9-1.0.3-beta.zip",
-          "size": 290899,
-          "sha256": "48d9784377914777a89b59d79fe5ff8af983048ac3629dbd38a77306d92107cb",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.2-beta",
-          "versionCode": 41,
-          "url": "packages/0x000000E9-1.0.2-beta.zip",
-          "size": 290894,
-          "sha256": "25830d1e99d610592e20cbd818f17bd19ea0d1b67597003c002f07d27d45a297",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.1-beta",
-          "versionCode": 40,
-          "url": "packages/0x000000E9-1.0.1-beta.zip",
-          "size": 290857,
-          "sha256": "94d0b0d5581a5be75d1d90f9aa48537ed8628c9eb8d84fc35cc47a6e5d386872",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "1.0.0-beta",
-          "versionCode": 39,
-          "url": "packages/0x000000E9-1.0.0-beta.zip",
-          "size": 291585,
-          "sha256": "2aa61b7129eaefd4aada4ed242182b5fd618a9f934541132de3ba921ed261c99",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "0.21.1-alpha",
-          "versionCode": 38,
-          "url": "packages/0x000000E9-0.21.1-alpha.zip",
-          "size": 287384,
-          "sha256": "f201d0cb7c078b8be6de27eab24349a9441e32e5a3bb292e9f6c87fc76e41b03",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "0.21.0-alpha",
-          "versionCode": 37,
-          "url": "packages/0x000000E9-0.21.0-alpha.zip",
-          "size": 287020,
-          "sha256": "807ec2f27e0c10abace6b09c91ee99a17db5cd721d8684e09b26e251d39d65b1",
-          "ihu": [
-            "3.2"
-          ]
-        },
-        {
-          "version": "0.20.2-alpha",
-          "versionCode": 36,
-          "url": "packages/0x000000E9-0.20.2-alpha.zip",
-          "size": 285744,
-          "sha256": "643430210508a93e2b99a732db60178f299231051ab076152db7492a16f25b4b",
-          "ihu": [
-            "3.2"
-          ]
-        }
-      ]
+      "versions": []
     }
   ]
 }
