@@ -4,7 +4,7 @@
 
 Before publishing a version, check that its entry in `README.md` is in English.
 
-The app itself is developed in [klusekP/SensusCarPlay-Source](https://github.com/klusekP/SensusCarPlay-Source).
+The app itself is developed in [KristupasTrr/SensusCarPlay-Source](https://github.com/KristupasTrr/SensusCarPlay-Source).
 
 ## Releases
 
