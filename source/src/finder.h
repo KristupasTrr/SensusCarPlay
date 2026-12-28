@@ -20,34 +20,83 @@ enum { Refs=6 };
 static Ref ref[Refs];                                     // announced, looking, the phone's port, its address, looking for receivers, one of them
 static char name[300],kind[100],domain[300],host[300];
 static DWORD card;
-static unsigned farPort,stage;                            // 0 no phone, 1 its name, 2 its port asked, 3 known, 4 address asked, 5 all known
+enum Stage { Absent, Resolve, WaitingPort, Lookup, WaitingAddress, Ready };
+static Stage stage;
+static unsigned farPort,started,retryDelay;
+static bool browseFailed;
+// All timers below use elapsed milliseconds so a tick counter wrap is harmless.
+struct Caller {
+    unsigned last,delay,failures,since;
+    bool accepted;
+    bool due(unsigned now) const { return now-last>=delay; }
+    void result(unsigned now,bool yes) {
+        last=now;
+        if(yes) {
+            if(!accepted) { accepted=true; since=now; }
+            failures=0; delay=8000;
+        } else {
+            if(failures<5) ++failures;
+            delay=failures<3 ? 1500 : failures<5 ? 5000 : 15000;
+        }
+    }
+};
+static Caller caller;
 static sock::Address phone;
+static bool equal(const char *a,const char *b) { return b && strlen(a)==strlen(b) && !memcmp(a,b,strlen(a)); }
+static void reset(Stage next) {
+    stage=next;
+    phone=sock::Address{};
+    caller=Caller{};
+    retryDelay=0;
+    status->asked=0;
+    status->phone=next==Absent ? 0 : 1;
+}
+static void retryLookup() {
+    reset(Resolve);
+    started=GetTickCount(); retryDelay=1000;
+}
 static void copy(char *to,const char *s,unsigned room) { unsigned i=0; for(;s && s[i] && i+1<room;i++) to[i]=s[i]; to[i]=0; }
 static void drop(int i) { if(ref[i]) api.close(ref[i]); ref[i]=0; }
 static void onAnnounce(Ref,DWORD,int e,const char*,const char*,const char*,void*) { status->shown=e ? 0x10000u|(unsigned)(e&0xffff) : 1; ihu_log(L"[bonjour] our receiver: %d",e); }
 static void onFound(Ref,DWORD flags,DWORD at,int e,const char *n,const char *k,const char *d,void*) {
-    if(e) { ihu_log(L"[bonjour] looking for the phone: %d",e); return; }
+    if(e) { ihu_log(L"[bonjour] looking for the phone: %d",e); browseFailed=true; reset(Absent); return; }
     ihu_log(L"[bonjour] the phone %s, card %u",flags&2?L"appears":L"goes",(unsigned)at);
-    if(!(flags&2)) { if(at==card) stage=0; return; }
+    const bool current=stage!=Absent && at==card && equal(name,n) && equal(kind,k) && equal(domain,d);
+    if(!(flags&2)) { if(current) reset(Absent); return; }
+    if(current) return;
     copy(name,n,sizeof name); copy(kind,k,sizeof kind); copy(domain,d,sizeof domain);
-    card=at; stage=1; status->phone=1;
+    card=at; reset(Resolve);
 }
-static void onPort(Ref,DWORD,DWORD,int e,const char*,const char *h,unsigned short port,unsigned short,const unsigned char*,void*) {
-    if(e) { ihu_log(L"[bonjour] the phone's port: %d",e); stage=1; return; }
+static void onPort(Ref,DWORD,DWORD at,int e,const char*,const char *h,unsigned short port,unsigned short,const unsigned char*,void*) {
+    if(stage<WaitingPort) return;
+    if(e) { ihu_log(L"[bonjour] the phone's port: %d",e); retryLookup(); return; }
+    if(at!=card || !h || !port) return;
+    const unsigned next=(unsigned)(port&255)<<8|port>>8;
+    if(stage>WaitingPort && next==farPort && equal(host,h)) return;
     copy(host,h,sizeof host);
-    farPort=(unsigned)(port&255)<<8|port>>8;
-    if(stage==2) stage=3;
+    farPort=next;
+    reset(Lookup);
 }
-static void onAddress(Ref,DWORD,DWORD,int e,const char*,const unsigned char *a,DWORD,void*) {
-    if(e || !a || a[0]!=23) { if(e) ihu_log(L"[bonjour] the phone's address: %d",e); return; }
-    if(stage>=5 && phone.b[8]==0xfe) return;              // the one on the cable itself is the best
+static bool local(const unsigned char *a) { return a[8]==0xfe && (a[9]&0xc0)==0x80; }
+static void onAddress(Ref,DWORD flags,DWORD at,int e,const char*,const unsigned char *a,DWORD,void*) {
+    if(stage<WaitingAddress) return;
+    if(e) { ihu_log(L"[bonjour] the phone's address: %d",e); retryLookup(); return; }
+    if(at!=card || !a || a[0]!=23) return;
+    const bool current=stage==Ready && !memcmp(phone.b+8,a+8,16);
+    if(!(flags&2)) {
+        if(current) { ihu_log(L"[bonjour] phone address removed"); reset(WaitingAddress); started=GetTickCount(); }
+        return;
+    }
+    if(current || (stage==Ready && local(phone.b) && !local(a))) return;
+    reset(Ready);
     phone=sock::any();
     memcpy(phone.b+8,a+8,16);
     sock::setPort(phone,farPort);
     // Bonjour adds ten millions to the number of a card that has IPv6 only.
     const unsigned scope=card>=10000000u ? card-10000000u : card;
-    if(phone.b[8]==0xfe) memcpy(phone.b+24,&scope,4);
-    stage=5;
+    if(local(phone.b)) memcpy(phone.b+24,&scope,4);
+    status->phone=2;
+    ihu_log(L"[bonjour] phone address ready");
 }
 // The receivers the phone can see: ours, and the car's own, which has another number.
 static char receivers[4][300];
@@ -109,7 +158,7 @@ static unsigned record(unsigned char *to) {
 // "Connect to the receiver with this number." Its answer is a line of HTTP.
 static bool ask(const u8 *mac) {
     static unsigned turn;
-    static char text[400];
+    static char text[512];
     unsigned at=0;
     auto add=[&](const char *s) { while(*s) text[at++]=*s++; };
     unsigned long long v=0;
@@ -122,19 +171,26 @@ static bool ask(const u8 *mac) {
     while(k) text[at++]=d[--k];
     add("\r\nConnection: close\r\n\r\n");
     const sock::S s=sock::connect(phone,FirstPort+turn++%Ports,3000);
-    if(s==sock::None) return false;
+    if(s==sock::None) { status->asked=2; ihu_log(L"[bonjour] could not reach the phone"); return false; }
     unsigned code=0;
     if(sock::putAll(s,text,at)) {
-        unsigned char ready=0;
-        if(sock::wait(&s,1,&ready,3000)>0) {
-            const int n=sock::receive(s,text,sizeof text);
-            if(n>=12 && !memcmp(text,"HTTP/1.",7)) code=(unsigned)(text[9]-'0')*100+(unsigned)(text[10]-'0')*10+(unsigned)(text[11]-'0');
+        const unsigned start=GetTickCount();
+        unsigned got=0;
+        while(got<12 && !stop) {
+            unsigned char ready=0;
+            const unsigned elapsed=GetTickCount()-start;
+            if(elapsed>=3000 || sock::wait(&s,1,&ready,3000-elapsed)<=0) break;
+            const int n=sock::receive(s,text+got,sizeof text-got);
+            if(n<=0) break;
+            got+=(unsigned)n;
         }
+        if(got>=12 && !memcmp(text,"HTTP/1.",7) && text[8]==' ' && text[9]>='1' && text[9]<='5' &&
+           text[10]>='0' && text[10]<='9' && text[11]>='0' && text[11]<='9')
+            code=(unsigned)(text[9]-'0')*100+(unsigned)(text[10]-'0')*10+(unsigned)(text[11]-'0');
     }
     sock::close(s);
     const bool good=code>=200 && code<300;
-    // A yes stays, whatever comes later.
-    if(good || status->asked<200 || status->asked>=300) status->asked=code ? code : 1;
+    status->asked=code ? code : 1;
     ihu_log(L"[bonjour] asked the phone to connect: %u",code);
     return good;
 }
@@ -147,15 +203,46 @@ static void announce() {
 // The phone says yes and does not come? Then: 1. is asked to go to the car's own receiver, whose
 // door is shut: it shows whether the phone tries at all. 2. we answer to the number of that receiver.
 enum : unsigned { Second=40000, Third=65000 };
-static unsigned part;
+// Only close references after DNSServiceProcessResult has returned. A browse event
+// may invalidate both lookups in the very same select batch.
+static void process(int i) {
+    const int e=api.process(ref[i]);
+    if(!e) return;
+    ihu_log(L"[bonjour] line %d ends: %d",i,e);
+    drop(i);
+    if(i==1) reset(Absent);
+    if((i==2 && stage>=WaitingPort) || (i==3 && stage>=WaitingAddress)) retryLookup();
+}
+static void discover() {
+    static unsigned stopped;
+    if(browseFailed) { drop(1); browseFailed=false; }
+    const unsigned now=GetTickCount();
+    if((stage==WaitingPort || stage==WaitingAddress) && now-started>=5000) {
+        ihu_log(L"[bonjour] lookup timed out at stage %u, retrying",(unsigned)stage);
+        reset(Resolve);
+    }
+    if(stage<=Resolve) {
+        drop(2); drop(3);
+        if(stage==Absent || now-started<retryDelay) return;
+        stage=WaitingPort; started=now;
+        const int e=api.resolve(&ref[2],0,card,name,kind,domain,(void*)onPort,0);
+        if(e) { ref[2]=0; ihu_log(L"[bonjour] port: %d",e); retryLookup(); }
+    } else if(stage==Lookup) {
+        drop(3); stage=WaitingAddress; started=now;
+        // The factory receiver may not call the phone to itself while we are at it.
+        if(stopped!=farPort && wall::lets) { stopped=farPort; wall::rule(wall::Out6,6,false,farPort,1,false); }
+        const int e=api.address(&ref[3],0,card,2,host,(void*)onAddress,0);
+        if(e) { ref[3]=0; ihu_log(L"[bonjour] address: %d",e); retryLookup(); }
+    }
+}
 static DWORD run(void*) {
     if(!load()) { status->problem=4; return 0; }
     int e;
-    // Just after the start of the car Bonjour may not be there yet, so what fails is begun again, for ten minutes.
-    unsigned began=0,begins=0;
+    // Bonjour may start late or restart while the receiver is listening.
+    unsigned began=GetTickCount()-5000;
     auto begin=[&] {
-        if((ref[0] && ref[1] && ref[4]) || begins>=120 || (begins && GetTickCount()-began<5000)) return;
-        began=GetTickCount(); ++begins;
+        if((ref[0] && ref[1] && ref[4]) || GetTickCount()-began<5000) return;
+        began=GetTickCount();
         if(!ref[0]) announce();
         if(!ref[4] && (e=api.browse(&ref[4],0,0,"_airplay._tcp",0,(void*)onReceiver,0))) { ref[4]=0; ihu_log(L"[bonjour] looking for receivers: %d",e); }
         if(!ref[1]) {
@@ -164,30 +251,30 @@ static DWORD run(void*) {
         }
     };
     begin();
-    unsigned asked=0,tries=0,stopped=0,pause=0,since=0,looked=0;
+    unsigned part=0,looked=0;
+    u8 original[6]; memcpy(original,pairing::me.mac,6);
     while(!stop) {
         begin();
         sock::S list[Refs]; unsigned char ready[Refs];
         for(int i=0;i<Refs;i++) list[i]=ref[i] ? (sock::S)api.socket(ref[i]) : sock::None;
-        if(sock::wait(list,Refs,ready,100)>0) for(int i=0;i<Refs;i++) if(ready[i] && ref[i] && (e=api.process(ref[i]))) { ihu_log(L"[bonjour] line %d ends: %d",i,e); drop(i); }
-        if(stage==0) { drop(2); drop(3); tries=0; asked=0; memset(&phone,0,sizeof phone); }
-        if(stage==1) { drop(2); drop(3); stage=2; if((e=api.resolve(&ref[2],0,card,name,kind,domain,(void*)onPort,0))) { ref[2]=0; ihu_log(L"[bonjour] port: %d",e); stage=1; Sleep(500); } }
-        if(stage==3) {
-            stage=4;
-            // The factory receiver may not call the phone to itself while we are at it.
-            if(stopped!=farPort && wall::lets) { stopped=farPort; wall::rule(wall::Out6,6,false,farPort,1,false); }
-            if((e=api.address(&ref[3],0,card,2,host,(void*)onAddress,0))) { ref[3]=0; ihu_log(L"[bonjour] address: %d",e); stage=3; Sleep(500); }
+        if(sock::wait(list,Refs,ready,100)>0) for(int i=0;i<Refs;i++) if(ready[i] && ref[i]) process(i);
+        discover();
+        if(part && !caller.accepted && !joined) {
+            if(part==2) {
+                drop(0); memcpy(pairing::me.mac,original,6); session::makeMac(); announce();
+            }
+            part=0;
         }
         // Each receiver for two seconds
         if((ref[5] || asked_<found) && GetTickCount()-looked>2000) {
             drop(5); looked=GetTickCount();
             if(asked_<found) { if((e=api.resolve(&ref[5],0,cardOf[asked_],receivers[asked_],"_airplay._tcp","local.",(void*)onRecord,0))) { ref[5]=0; ihu_log(L"[bonjour] record: %d",e); } ++asked_; }
         }
-        if(since && !status->joined && known) {
-            const unsigned t=GetTickCount()-since;
-            if(part==0 && t>Second) { part=1; pause=0; ihu_log(L"[bonjour] part 2: the phone is sent to the car's own receiver"); }
+        if(caller.accepted && !joined && known) {
+            const unsigned t=GetTickCount()-caller.since;
+            if(part==0 && t>Second) { part=1; caller.delay=0; ihu_log(L"[bonjour] part 2: the phone is sent to the car's own receiver"); }
             if(part==1 && t>Third) {
-                part=2; pause=0;
+                part=2; caller.delay=0;
                 ihu_log(L"[bonjour] part 3: we take the number of the car's own receiver");
                 drop(0);
                 memcpy(pairing::me.mac,factory,6);        // in memory only
@@ -197,13 +284,11 @@ static DWORD run(void*) {
             }
         }
         // A phone that has been here and left is asked again after a while.
-        if(joined) { tries=1; pause=3000; asked=GetTickCount(); }
-        if(stage==5 && !joined && tries<40 && (!tries || GetTickCount()-asked>pause)) {
-            ++tries;
+        if(joined) {
+            caller=Caller{}; caller.delay=3000; caller.last=GetTickCount();
+        } else if(stage==Ready && !stop && caller.due(GetTickCount())) {
             const bool yes=ask(part ? factory : pairing::me.mac);
-            pause=yes ? 8000 : 1500;
-            asked=GetTickCount();
-            if(yes && !since) since=asked|1;
+            caller.result(GetTickCount(),yes);
         }
     }
     for(int i=0;i<Refs;i++) drop(i);

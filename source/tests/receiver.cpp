@@ -62,7 +62,11 @@ static int w_select(int,void *r,void *w,void*,const void *t) { auto tv=(const in
     long us=(tv[0]*1000000L+tv[1])/Fast; timeval z={us/1000000,(suseconds_t)(us%1000000)}; int n=select(top+1,&a,&b,0,&z); for(auto q:{s,x}) if(q) { sock::Set o={}; for(unsigned i=0;i<q->count;i++) if(n>0 && FD_ISSET((int)q->s[i],q==s?&a:&b)) o.s[o.count++]=q->s[i]; *q=o; } return n; }
 // ---- the phone
 static int phoneDoor,phonePort; static std::string asked; static unsigned char keys[33]={1,9}; static size_t proof; static int refusals=2;
-static void phoneThread() { for(;;) { int c=accept(phoneDoor,0,0); char b[600]; ssize_t n=recv(c,b,600,0); assert(n>0); if(asked.empty()) asked.assign(b,(size_t)n); { std::string q(b,(size_t)n); size_t at=q.find("Device-ID: ")+11; numbers.push_back(q.substr(at,q.find("\r",at)-at)); } if(silent) { const char *ok="HTTP/1.1 200 OK\r\n\r\n"; send(c,ok,strlen(ok),0); close(c); continue; } if(refusals-->0) { close(c); continue; } const char *ok="HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"; send(c,ok,strlen(ok),0); close(c); break; }
+static void phoneThread() { for(;;) { int c=accept(phoneDoor,0,0); char b[600]; ssize_t n=recv(c,b,600,0); assert(n>0); if(asked.empty()) asked.assign(b,(size_t)n); { std::string q(b,(size_t)n); size_t at=q.find("Device-ID: ")+11; numbers.push_back(q.substr(at,q.find("\r",at)-at)); } if(silent) { const char *ok="HTTP/1.1 200 OK\r\n\r\n"; send(c,ok,strlen(ok),0); close(c); continue; } if(refusals-->0) { close(c); continue; } const char *ok="HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+        // A split HTTP line, then a phone that stops accepting calls after joining.
+        send(c,ok,6,0); Sleep(100); send(c,ok+6,strlen(ok)-6,0);
+        close(c); close(phoneDoor); break;
+    }
     int s=socket(AF_INET6,SOCK_STREAM,0); sockaddr_in6 a={}; a.sin6_family=AF_INET6; a.sin6_port=htons(finder::door); a.sin6_addr=in6addr_loopback; assert(!connect(s,(sockaddr*)&a,28)); std::string r="POST /auth-setup RTSP/1.0\r\nCSeq: 1\r\nContent-Length: 33\r\n\r\n"; r.append((char*)keys,33); send(s,r.data(),r.size(),0); char b[4000]; ssize_t n; usleep(300000); n=recv(s,b,4000,0); proof=(size_t)n; close(s); }
 static int d_an(void **r,DWORD,DWORD card,const char *n,const char *t,const char*,const char*,unsigned short port,unsigned short k,const void *txt,void*,void*) { assert(!card && !strcmp(n,"SensusCarPlay") && !strcmp(t,"_airplay._tcp") && ntohs(port)==finder::door); auto p=(const unsigned char*)txt; std::vector<std::string> f; for(unsigned i=0;i<k;i+=1u+p[i]) f.push_back(std::string((const char*)p+i+1,p[i])); assert(f.size()==8 && f[0].size()==26 && f[1]=="features=0x44540380,0x61" && f[6].size()==39 && f[7].size()==67); numbers.push_back("announce "+f[0]); announced=false; *r=(void*)1; ++refs; return 0; }
 static int d_br(void **r,DWORD,DWORD,const char *t,const char*,void*,void*) { if(!strcmp(t,"_airplay._tcp")) { *r=(void*)5; ++refs; return 0; } assert(!strcmp(t,"_carplay-ctrl._tcp")); *r=(void*)2; ++refs; return 0; }
@@ -71,7 +75,7 @@ static int d_ad(void **r,DWORD,DWORD card,DWORD p,const char *h,void*,void*) { a
 static int d_so(void *r) { return 1000+(int)(size_t)r; } static void d_cl(void*) { --refs; }
 static int d_pr(void *r) { switch((size_t)r) { case 5: finder::onReceiver(0,2,10000007,0,listed++?"Car1":"Car0","_airplay._tcp.","local.",0); break;
     case 6: { recorded=true; std::string t; for(std::string f:{std::string("deviceid=")+(which?"AA:bb:0C:0D:0E:0F":session::macText),std::string("features=0x1,0x2"),std::string("secret=rivate"),std::string("srcvers=280.33.12.2")}) { t+=(char)f.size(); t+=f; } finder::onRecord(0,0,10000007,0,"x","private.local.",htons(7000),(unsigned short)t.size(),(const unsigned char*)t.data(),0); break; }
-    case 1: announced=true; finder::onAnnounce(0,0,0,0,0,0,0); break; case 2: seen=true; finder::onFound(0,2,10000007,0,"Private Phone","_carplay-ctrl._tcp.","local.",0); break; case 3: resolved=true; finder::onPort(0,0,10000007,0,"x","private.local.",htons((unsigned short)phonePort),0,0,0); break; default: { addressed=true; unsigned char a[28]={23}; a[23]=1; finder::onAddress(0,0,10000007,0,"x",a,1,0); } } return 0; }
+    case 1: announced=true; finder::onAnnounce(0,0,0,0,0,0,0); break; case 2: seen=true; finder::onFound(0,2,10000007,0,"Private Phone","_carplay-ctrl._tcp.","local.",0); break; case 3: resolved=true; finder::onPort(0,0,10000007,0,"x","private.local.",htons((unsigned short)phonePort),0,0,0); break; default: { addressed=true; unsigned char a[28]={23}; a[23]=1; finder::onAddress(0,2,10000007,0,"x",a,1,0); } } return 0; }
 // ---- the firewall
 static std::vector<std::string> rules; static bool wallOpen; static wall::Guid layer;
 static DWORD f_open(const wchar_t*,unsigned a,void*,const wall::Session *s,HANDLE *h) { assert(a==10 && s->flags==1); *h=(HANDLE)9; wallOpen=true; first0=(int)session::port[0]; return 0; } static DWORD f_close(HANDLE) { wallOpen=false; return 0; } static DWORD f_layer(HANDLE,const wall::Layer *l,void*) { layer=l->key; return 0; }
@@ -91,7 +95,79 @@ namespace shared { static bool open() { area=new Area(); area->air.on=air; retur
 static HANDLE t_memory(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*) { SetLastError(0); return (HANDLE)99; } static void *t_view(HANDLE,DWORD,DWORD,DWORD,DWORD) { assert(!"nothing to see"); return 0; }
 void *GetProcAddressW(HANDLE,const wchar_t *n) { static const std::map<std::wstring,void*> f={{L"CreateFileMappingW",(void*)t_memory},{L"MapViewOfFile",(void*)t_view},{L"MoveFileW",(void*)MoveFileW},{L"DeviceIoControl",(void*)ctl},{L"CreateToolhelp32Snapshot",(void*)t_snap},{L"CloseToolhelp32Snapshot",(void*)t_close},{L"Process32First",(void*)t_proc},{L"Process32Next",(void*)t_proc},{L"Module32First",(void*)t_mod},{L"Module32Next",(void*)t_mod},{L"ReadProcessMemory",(void*)t_read},{L"OpenProcess",(void*)t_open},{L"CeSetThreadPriority",(void*)t_close},{L"AddVectoredExceptionHandler",(void*)t_close},{L"WriteProcessMemory",(void*)t_read},{L"IsBadReadPtr",(void*)t_close},{L"FreeLibrary",(void*)t_close},{L"LoadLibraryExW",(void*)t_load},{L"CeGenRandom",(void*)rnd},{L"WSAStartup",(void*)w_start},{L"socket",(void*)w_open},{L"bind",(void*)w_bind},{L"listen",(void*)w_listen},{L"accept",(void*)w_accept},{L"connect",(void*)w_connect},{L"recv",(void*)w_recv},{L"send",(void*)w_send},{L"recvfrom",(void*)w_from},{L"sendto",(void*)w_to},{L"closesocket",(void*)w_close},{L"select",(void*)w_select},{L"ioctlsocket",(void*)w_control},{L"setsockopt",(void*)w_option},{L"WSAGetLastError",(void*)w_error},{L"getsockopt",(void*)w_state},{L"DNSServiceRegister",(void*)d_an},{L"DNSServiceBrowse",(void*)d_br},{L"DNSServiceResolve",(void*)d_re},{L"DNSServiceGetAddrInfo",(void*)d_ad},{L"DNSServiceRefSockFD",(void*)d_so},{L"DNSServiceProcessResult",(void*)d_pr},{L"DNSServiceRefDeallocate",(void*)d_cl},{L"IcmpCreateFile",(void*)e_open},{L"IcmpSendEcho",(void*)e_echo},{L"IcmpCloseHandle",(void*)e_close},{L"GetAdaptersInfo",(void*)e_none},{L"GetTcpTable",(void*)e_none},{L"FwpmEngineOpen0",(void*)f_open},{L"FwpmEngineClose0",(void*)f_close},{L"FwpmSubLayerAdd0",(void*)f_layer},{L"FwpmFilterAdd0",(void*)f_add}}; auto i=f.find(n); if(i==f.end()) { std::wstring w=n; assert(w.rfind(L"NGFX",0)==0 || w[0]==L'?' || w.rfind(L"egl",0)==0 || w.rfind(L"OMX",0)==0 || w.rfind(L"gl",0)==0); return 0; } return i->second; }
 static int w_state(unsigned s,int a,int b,void *v,int *n) { assert(a==0xffff && b==0x1007); socklen_t k=4; int r=getsockopt((int)s,SOL_SOCKET,SO_ERROR,v,&k); *n=4; return r; }
+// Drive the wired callbacks in the order Bonjour delivers them. Only move the
+// lookup clock back, so no sleeps, real phone or network interface are needed.
+static void testFinder() {
+    check::Status s={};
+    finder::status=&s;
+    assert(finder::load());
+    constexpr unsigned card=10000007;
+    auto service=[](unsigned flags,const char *name="Private Phone") {
+        finder::onFound(0,flags,card,0,name,"_carplay-ctrl._tcp.","local.",0);
+    };
+    auto port=[](unsigned short value) {
+        finder::onPort(0,0,card,0,"x","private.local.",htons(value),0,0,0);
+    };
+    auto address=[](unsigned flags,unsigned char last) {
+        unsigned char a[28]={23}; a[8]=0xfe; a[9]=0x80; a[23]=last;
+        finder::onAddress(0,flags,card,0,"x",a,120,0);
+    };
+    service(2);
+    finder::discover();
+    assert(refs==1 && finder::stage==finder::WaitingPort && s.phone==1);
+    finder::started-=5000;
+    finder::discover();
+    assert(refs==1 && finder::stage==finder::WaitingPort && GetTickCount()-finder::started<5000);
+    port(50001); finder::discover();
+    assert(refs==2 && finder::stage==finder::WaitingAddress);
+    finder::started-=5000;
+    finder::discover();
+    assert(refs==1 && finder::stage==finder::WaitingPort);
+    port(50001); finder::discover();
+    finder::onAddress(0,0,0,-65554,0,0,0,0);
+    finder::discover();
+    assert(!refs && finder::stage==finder::Resolve);
+    finder::started-=1000; finder::discover();
+    port(50001); finder::discover(); address(2,1);
+    unsigned scope=0; memcpy(&scope,finder::phone.b+24,4);
+    assert(s.phone==2 && scope==7 && finder::phone.b[23]==1);
+    s.asked=200; finder::caller.result(123,true);
+    service(2); service(0,"Another Phone"); address(2,1); address(0,2);
+    assert(s.asked==200 && finder::caller.accepted);
+    address(2,2); address(0,1);
+    assert(finder::phone.b[23]==2 && !s.asked && !finder::caller.accepted);
+    address(0,2);
+    assert(s.phone==1 && finder::stage==finder::WaitingAddress);
+    address(2,3);
+    port(50002); address(2,4); // old address ready in the same select batch
+    assert(finder::stage==finder::Lookup);
+    finder::discover(); address(2,5);
+    assert(refs==2 && finder::phone.b[23]==5 && finder::phone.b[3]==(50002&255));
+    auto process=finder::api.process;
+    finder::api.process=[](void*){ return -65537; };
+    for(int i:{3,2}) {
+        finder::process(i); finder::discover();
+        assert(!refs && s.phone==1 && finder::stage==finder::Resolve);
+        finder::started-=1000; finder::discover();
+        port(50002); finder::discover(); address(2,6);
+    }
+    finder::api.process=process;
+    unsigned now=~0u-100;
+    for(unsigned i=0;i<60;i++) {
+        assert(finder::caller.due(now));
+        finder::caller.result(now,false);
+        assert(!finder::caller.due(now+1499));
+        now+=15000;
+    }
+    assert(finder::caller.delay==15000 && finder::caller.due(now));
+    s.asked=403; service(0); port(50000); address(2,7); finder::discover();
+    assert(!refs && !s.phone && !s.asked && !finder::caller.failures && finder::stage==finder::Absent);
+    service(2); finder::discover(); port(50003); finder::discover(); address(2,8);
+    assert(finder::stage==finder::Ready && finder::phone.b[23]==8 && finder::caller.due(now));
+    service(0); finder::discover(); assert(!refs);
+}
 int main(int c,char **v) {
+    if(c>1 && !strcmp(v[1],"finder")) { testFinder(); puts("OK"); return 0; }
     if(c>1 && !strcmp(v[1],"programs")) {
     { unsigned w[]={640,480,0x1ceec000,0x1cdc0000}; image[0]='M'; image[1]='Z'; image[0x3c]=128; image[128+0x51]=64; memcpy(&image[4096+20],w,16); image[12288]=7; begun=0;
       Bytes big(70000,'N'); memcpy(&big[65530],"NGFX_Show",9); disk[L"\\SD2\\APL\\MapDraw.dll"]=big; disk[L"\\APL\\Text.dll"]=Bytes(100,'e'); disk[L"\\APL\\GraphicsLib.dll"]=Bytes(5000,1); disk[L"\\SD2\\APL\\Navi.exe"]=Bytes(6000,2);
@@ -136,7 +212,8 @@ int main(int c,char **v) {
     const std::string far=std::to_string(phonePort); std::vector<std::string> want; auto let=[&](const char *w,int first,int n) { for(int i=0;i<n;i++) want.push_back(w+std::to_string(first+i)); };
     if(!refuse) { let("let in6 6 own ",first0,4); let("let in6 17 own ",first0+4,8); let("let out6 17 own ",first0+4,8); let("let out6 6 own ",52280,16); want.insert(want.end(),{"stop in6 6 own 7000","stop in4 6 own 7000","stop out6 6 far "+far}); }
     assert(rules==want);
-    assert(s.step==check::StepDone && !s.problem && s.wall==(refuse?5u:1u) && s.shown==1 && s.phone && s.asked==200 && s.joined==1 && s.chip==1 && s.ms>=39000 && s.display==2 && s.exported==1 && !refs && !wallOpen && open_.empty());
+    assert(said.find("asked the phone to connect: 200")!=said.npos && s.asked==2);
+    assert(s.step==check::StepDone && !s.problem && s.wall==(refuse?5u:1u) && s.shown==1 && s.phone==2 && s.joined==1 && s.chip==1 && s.ms>=39000 && s.display==2 && s.exported==1 && !refs && !wallOpen && open_.empty());
     assert(proof>1068 && signs==2 && asked.find("GET /ctrl-int/1/connect HTTP/1.1\r\nHost: private.local.\r\n")==0 && asked.find("AirPlay-Receiver-Device-ID: ")!=asked.npos);
     assert(disk[Data+L"identity.bin"].size()==sizeof(pairing::Me) && disk.count(L"\\UH1\\SensusCarPlay\\odbiornik.txt") && said.find("rivate")==said.npos && said.find("sums 1")!=said.npos); disk[Data+L"mapa.h264"]=Bytes(9,1); const size_t others=disk.size(); size_t mine=0; for(auto &f:disk) mine+=!f.first.compare(0,Data.size(),Data); assert(mine>=3 && !wipe::run(base) && disk.size()==others-mine && disk.count(L"\\UH1\\SensusCarPlay\\odbiornik.txt")); puts("OK"); fflush(stdout); _Exit(0);
 }

@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.10 beta"
+    property string version: "1.0.11 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -80,15 +80,22 @@ Item {
     signal wantsFullScreen()
     signal probe(int what)
     property bool over: running>1
+    property bool accepted: asked>=200 && asked<300
+    property string wiredGuide: step===4 ? "Finishing the connection. Approve CarPlay if your iPhone asks." :
+        problem===4 ? "Phone discovery is unavailable. Restart the receiver if this continues." :
+        !phone ? (live ? "The iPhone disconnected. Plug it in again or stop the receiver." : "Plug in your iPhone with a USB cable.") :
+        phone===1 ? "iPhone detected. Looking up its address." :
+        !asked ? "Sending a connection request to the iPhone." :
+        asked===2 ? "Can’t reach the iPhone. Retrying automatically." :
+        asked===1 ? "The iPhone didn’t answer. Retrying automatically." :
+        accepted ? "Request accepted. Waiting for the iPhone to connect back." :
+        "The iPhone declined the request (HTTP "+asked+"). Retrying automatically."
     property string guide: running===4 ? "The receiver did not start." :
         running===3 ? "The receiver stopped unexpectedly. Save the report to a USB stick (Settings, Test)." :
         running===2 ? (problem ? "The receiver could not begin." : live ? "Disconnected." : joined ? "The iPhone joined but did not finish connecting." : phone ? "The iPhone was found but did not connect." : "The car did not see the iPhone.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test).") :
         running===1 ? (saving ? "Saving the report and files for analysis. Do not remove the USB stick." : step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
                        now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : "iPhone connected.") :
-                       live ? "The iPhone disconnected. Plug it in again or stop the receiver." :
-                       joined ? "The iPhone is connecting. Unlock it and allow CarPlay." :
-                       phone ? "Calling the iPhone. Unlock it and allow CarPlay." :
-                               "Now unlock the iPhone and plug it in with a cable.") :
+                       wiredGuide) :
         "Unplug the iPhone, then tap Connect."
     // 0 waiting, 1 good, 2 bad
     function none(text) { return over ? text : "waiting" }
@@ -96,8 +103,8 @@ Item {
     property var rows: [
         row("Car firewall", wall===1, wall, "open", "error "+(wall&65535)),
         row("Our receiver", shownToPhone===1, shownToPhone || problem, "announced", "error "+(problem || (shownToPhone&65535))),
-        row("iPhone", asked>=200 && asked<300, asked, "accepted the call", asked===1 ? "no answer" : "refused: "+asked),
-        row("Connection to us", joined, false, "yes", ""),
+        row("iPhone", accepted, asked, "accepted the call", asked===1 ? "no answer" : asked===2 ? "unreachable" : "refused: "+asked),
+        row("Connection to us", over || blue ? joined : step===4 || now, false, "yes", ""),
         row("Pairing", verified===1, verified===2 || paired===2, "done", "rejected"),
         row("Apple authorisation", chip>0 && chip<65536, chip>=65536, "signed", "chip did not sign"),
         row("Sound", sounded, false, soundKind===1 ? "music" : soundKind===2 ? "speech" : "received", ""),
@@ -125,7 +132,9 @@ Item {
                               blue ? (blue===1 ? "Wireless test" : "Test complete") :
                               running===1 ? (saving ? "Saving report" : step<2 ? "Getting ready" :
                                   now ? (mainError ? "Display unavailable" : "Connected") :
-                                  live ? "Disconnected" : joined || phone ? "Connecting" : "Plug in your iPhone") :
+                                  step===4 ? "Connecting" : problem===4 ? "Discovery unavailable" :
+                                  phone ? (asked && !accepted ? "Retrying" : "Connecting") :
+                                  live ? "Disconnected" : "Plug in your iPhone") :
                               failed ? "Connection failed" : running ? "Disconnected" : "Connect your iPhone"
     property string actionText: running===1 ? "Stop" : running ? "Reconnect" : "Connect"
     property bool canConnect: libraries!==1 && blue!==1 && (running!==1 || step>1)

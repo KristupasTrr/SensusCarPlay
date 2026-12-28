@@ -8,6 +8,13 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.11-beta • Automatic recovery for wired CarPlay
+
+- Aster retries stalled lookups after five seconds and follows changes to the iPhone’s USB network address and port. Connection attempts slow down after failures and continue until you tap **Stop** or the phone connects.
+- The screen now distinguishes a missing reply, an unreachable phone, a declined request and an accepted request waiting for the phone to connect back. Approve CarPlay if the iPhone asks.
+- Includes the upstream 1.0.10 driver display fix. After connecting, select another source such as FM on the driver display once before choosing Apple CarPlay.
+- Tested with a simulated phone and radio. **Not yet tested in a car.** Try it while parked. If the connection still stalls, tap **Stop**, then **Settings → Test → Save to USB** to save the report.
+
 ## 1.0.10-beta • The new way of choosing Apple CarPlay now takes effect
 
 - 1.0.9 did not recognise the radio's list of sources, so everything still worked the old way: after choosing **Apple CarPlay** on the driver display the app was sometimes closed and loaded again, or an empty grey tile was left. Both the reading of the list and the reading of the choice are corrected.
