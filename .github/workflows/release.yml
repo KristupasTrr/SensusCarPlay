@@ -38,5 +38,5 @@ jobs:
             echo "v$VERSION has a release already"
             exit 0
           fi
-          gh release create "v$VERSION" "$PACKAGE" --target "$GITHUB_SHA" --title "Aster CarPlay $VERSION" \
+          gh release create "v$VERSION" "$PACKAGE" --target "$GITHUB_SHA" --title "SensusCarPlay $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$PRERELEASE"

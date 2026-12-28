@@ -25,7 +25,7 @@ if not section or not section[2].strip():
     sys.exit(f'README.md has no notes for {version}')
 title, body = section[1], section[2].strip()
 notes = (f'## {title}\n\n' if title else '') + body + (
-    '\n\n## Install\n\nIn Homebrew on the car, add `KristupasTrr/SensusCarPlay`. The attached package is the same one. '
+    '\n\n## Install\n\nIn Homebrew on the car, add `klusekP/SensusCarPlay`. The attached package is the same one. '
     'For Volvo Sensus IHU 3.2 only.\n')
 Path(sys.argv[1]).write_text(notes, encoding='utf-8')
 print(f'version={version}\npackage={package}\nprerelease={str("-" in version).lower()}')

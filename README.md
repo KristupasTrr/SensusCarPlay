@@ -1,19 +1,8 @@
-# Aster CarPlay
+# SensusCarPlay
 
-A personal fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay) for Volvo Sensus IHU 3.2. It shows CarPlay on the centre screen and a separate map on the driver display. Based on LIVI by Lasse Heitgres. Unofficial and unaffiliated with Volvo or Apple.
+An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre screen and a separate map on the driver display. Package 0x000000E9. This is an unofficial project, not affiliated with Volvo or Apple, and you use it at your own risk. **Working in the car: the picture on the centre screen and touch, the map with route information on the driver display without flicker, music, Siri and phone calls.** In Homebrew, add `klusekP/SensusCarPlay`.
 
-## 1.0.9-beta • Aster CarPlay
-
-- Redesigned the connection screen, home tile, settings and tests. The iPhone still draws CarPlay itself.
-- Uses package `0x000000D7` with its own settings and pairing data. Check that the ID is free before installing. Keep only one receiver running, including at startup.
-- USB reports go to `Aster CarPlay`. To turn off auto-start with a USB drive, use an empty file named `Aster-CarPlay-off.txt`.
-- This package reuses the upstream 1.0.8-beta ARM programs with same-length application name, ID and version strings updated in their data sections. It has not been tested in a vehicle. Use at your own risk and test while parked.
-
-Once published, add `KristupasTrr/SensusCarPlay` in Homebrew. Open Aster with the iPhone unplugged, tap **Connect**, then follow the on-screen instructions.
-
-## Upstream release history
-
-The following notes describe the original SensusCarPlay packages and their test results.
+Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
 ## 1.0.8-beta • Icon and name on the small view, the tile after choosing CarPlay from the home screen
 
@@ -348,4 +337,4 @@ After the attempt, disconnect the iPhone and connect it again, and the factory C
 
 License: GPL-3.0-or-later. Components: `NOTICE.txt`.
 
-Source code: https://github.com/KristupasTrr/SensusCarPlay-Source (a copy of this version is in the `source` folder).
+Source code: https://github.com/klusekP/SensusCarPlay-Source (a copy of this version is in the `source` folder).
